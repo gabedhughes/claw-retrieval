@@ -2,7 +2,7 @@
 
 A modular, local-first document retrieval service for AI agents.
 
-**Status:** M1 Compose configuration is available for local validation. No retrieval application, plugin, benchmark results, or production security guarantees yet.
+**Status:** M1 Compose configuration is available for local validation. M2-M4 embedding provider, storage interface, and retrieval service passing tests. No plugin, benchmark results, or production security guarantees yet.
 
 ClawRetrieval is an infrastructure engineering project that explores how an assistant can retrieve reliable, source-linked knowledge from a private document corpus without coupling its knowledge base to a single language model or agent framework.
 
