@@ -1,0 +1,56 @@
+# Credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*.local
+
+# Local corpora, model files, persisted data, snapshots
+/documents/
+/data/
+/models/
+/qdrant_storage/
+/snapshots/
+/backups/
+*.gguf
+*.safetensors
+*.sqlite
+*.sqlite3
+*.db
+# Publish only scrubbed, deliberate benchmark fixtures/results.
+/evaluation/private/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# JavaScript / TypeScript
+node_modules/
+*.tsbuildinfo
+.pnpm-store/
+
+# Rust
+target/
+
+# Logs and local IDE state
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
