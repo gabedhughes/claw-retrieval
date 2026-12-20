@@ -2,7 +2,7 @@
 
 A modular, local-first document retrieval service for AI agents.
 
-**Status:** Design and documentation only. No running service, plugin, benchmark results, or production security guarantees yet.
+**Status:** M1 Compose configuration is available for local validation. No retrieval application, plugin, benchmark results, or production security guarantees yet.
 
 ClawRetrieval is an infrastructure engineering project that explores how an assistant can retrieve reliable, source-linked knowledge from a private document corpus without coupling its knowledge base to a single language model or agent framework.
 
@@ -52,9 +52,7 @@ Hybrid search, reranking, automatic prompt injection, multimodal embeddings, mul
 1. Review [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [security](docs/SECURITY.md).
 2. Review the [proposed decisions](docs/adr/README.md) and [licensing proposal](docs/LICENSING.md).
 3. Follow the [contribution workflow](CONTRIBUTING.md). AI coding assistants should read [AGENTS.md](AGENTS.md) before work.
-4. After the documentation PR is approved, follow M1 in the roadmap to create and validate the first Docker Compose deployment.
-
-The current repository contains no Compose stack or application entrypoint. No installation or execution command is promised at this stage.
+4. Follow the [M1 deployment guide](deployment/README.md) to start, validate, and stop the local Ollama and Qdrant stack.
 
 ## References
 
