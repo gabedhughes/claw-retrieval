@@ -2,19 +2,22 @@
 
 This document describes the target architecture. The [retrieval engine guide](../retrieval-engine/README.md) documents the implemented Python interfaces, configuration, and tests.
 
-## Implemented through M4
+## Implemented through M5
 
 | Stage | Implemented behavior |
 | --- | --- |
 | M2 — Embeddings | The provider interface separates query and document encoding from Ollama. The adapter uses the configured EmbeddingGemma model, rejects silent truncation, and validates vector counts, dimensions, and values. |
 | M3 — Vector storage | The Qdrant adapter initializes compatible cosine collections idempotently, rejects schema mismatches without modifying data, and waits for upserts and deletes to complete. |
 | M4 — Dense retrieval | The retriever checks the query provider against the model descriptor supplied for the index, then searches one collection selected by trusted configuration. Results carry record IDs, raw cosine scores, and stored provenance metadata. Top-k defaults to 5; a minimum score is optional and disabled by default. |
+| M5 — Document ingestion | An operator CLI indexes explicitly approved Text and Markdown sources. A local SQLite manifest binds one corpus and embedding descriptor to a dedicated collection and publishes complete revisions. M5 search applies an active-generation filter before ranking. |
 
-M4 uses pre-cut synthetic passages for its baseline. It does not implement
-metadata filters, a persisted collection-to-model binding, a calibrated
-threshold, ingestion, or an external API. Keep the collection and embedding
-model stable while a retriever is in use. For milestone acceptance status, see
-the [roadmap](ROADMAP.md).
+The M4 baseline still uses pre-cut synthetic passages and an unfiltered
+repository. For ingestion-managed collections, use the M5 manifest-backed
+search view: staged and retired points must not reach retrieval. The
+manifest is local to the operator and is not an authorization policy or
+a service. Neither path sets a calibrated threshold or exposes an external
+API. Keep the collection and embedding model stable while a retriever is
+in use. For milestone acceptance status, see the [roadmap](ROADMAP.md).
 
 ## Context and goals
 

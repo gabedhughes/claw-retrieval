@@ -2,7 +2,7 @@
 
 A modular, local-first document retrieval service for AI agents.
 
-**Status:** M1 provides the local Ollama and Qdrant Compose stack. M2–M4 provide a Python embedding adapter, persistent vector storage, and read-only dense retrieval with a synthetic evaluation fixture. The ingestion workflow, HTTP API, and OpenClaw plugin are separate milestones. No production security guarantees.
+**Status:** M1 provides the local Ollama and Qdrant Compose stack. M2–M4 provide a Python embedding adapter, persistent vector storage, and read-only dense retrieval with a synthetic evaluation fixture. M5 adds operator-controlled Text and Markdown ingestion, pending live acceptance. The HTTP API and OpenClaw plugin are later milestones. No production security guarantees.
 
 ClawRetrieval is an infrastructure engineering project that explores how an assistant can retrieve reliable, source-linked knowledge from a private document corpus without coupling its knowledge base to a single language model or agent framework.
 
@@ -28,7 +28,7 @@ flowchart LR
     I --> Q
 ```
 
-The diagram shows the target architecture. M2–M4 run directly through Python interfaces; they do not expose the planned HTTP API or plugin. The embedding service is separate from the vector index, and dense search returns matching records and their provenance metadata, not generated answers.
+The diagram shows the target architecture. M2–M5 run directly through Python interfaces; they do not expose the planned HTTP API or plugin. The embedding service is separate from the vector index, and dense search returns matching records and their provenance metadata, not generated answers.
 
 | Layer | Proposed technology |
 | --- | --- |
@@ -53,7 +53,7 @@ Hybrid search, reranking, automatic prompt injection, multimodal embeddings, mul
 2. Review the [architecture decisions](docs/adr/README.md) and [licensing notes](docs/LICENSING.md).
 3. Follow the [contribution workflow](CONTRIBUTING.md). AI coding assistants should read [AGENTS.md](AGENTS.md) before work.
 4. Follow the [M1 deployment guide](deployment/README.md) to start, validate, and stop the local Ollama and Qdrant stack.
-5. Follow the [M2–M4 retrieval engine guide](retrieval-engine/README.md) for Python usage, offline tests, and the opt-in live evaluation.
+5. Follow the [M2–M5 retrieval engine guide](retrieval-engine/README.md) for Python usage, ingestion, offline tests, and opt-in live acceptance.
 
 ## References
 

@@ -350,3 +350,146 @@ version, macro Recall@2, MRR@2, and p50/p95 end-to-end query latency in
 milliseconds. MRR@2 counts a miss as zero. Timings are warm because the
 model was already used to build the fixture collection. Four queries
 give a smoke baseline, not a stable latency benchmark or a tuned cutoff.
+
+## M5: Document ingestion and revision management
+
+M5 is an operator-only, single-corpus workflow. Initialize a **new dedicated
+collection** and a local SQLite manifest, then supply each approved source
+explicitly. M5 uses the existing Ollama embedding provider and Qdrant
+repository; there are no new Python packages or services.
+
+| Setting | Behavior |
+| --- | --- |
+| `--state` | Local SQLite manifest; keep it on the same machine for all readers/writers of this collection. Place it outside the corpus in an operator-only directory (e.g. `data/`). |
+| `--collection`, `--corpus` | Dedicated versioned Qdrant collection and stable corpus ID. Use the same REST origin, collection, corpus, and manifest on every invocation. |
+| `--root`, `source` | Explicit approved directory and relative source path. Only UTF-8 `.md`, `.markdown`, and `.txt` are accepted (an initial BOM is allowed). |
+| `--chunk-size`, `--overlap` | Unicode characters, not tokens. Defaults: 1000 and 100. Size is 1–3000; overlap must be smaller than size. Set both when using a size of 100 or less. |
+| Service configuration | Existing `OLLAMA_BASE_URL`, `EMBEDDING_MODEL`, `OLLAMA_CONNECT_TIMEOUT`, `OLLAMA_READ_TIMEOUT`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_TIMEOUT`. `EMBEDDING_DIMENSIONS` defaults to 768; it validates the configured provider, not a request to resize vectors. |
+
+Sources are capped at 1 MiB, chunking at 1024 windows per source, and one
+manifest at 4096 documents. Paragraph boundaries are preferred, then
+whitespace, then hard character boundaries. Overlap does not cross Markdown
+sections. Markdown detects ATX headings outside fenced code blocks; other
+Markdown syntax is kept as literal text. No content is rendered, executed,
+or fetched. Never put credentials or private files in the approved corpus.
+Hidden paths, common credential names and key extensions, traversal, symlinks
+(including the corpus root itself), hard links and non-regular files are
+rejected. This is not a content-based secret scanner. Keep the corpus root
+and its parent path under operator control; do not edit files during ingestion.
+
+Results include the corpus-relative source, title, heading path, source
+revision, stable chunk/passage ID, chunk index, model name and digest, and
+exact chunk text. To resolve a locator, verify the SHA-256 revision against
+the original file bytes, decode as UTF-8 with any initial BOM removed (do
+not normalize newlines), and slice `[start_char:end_char]`. Lines are
+one-based and inclusive; character ranges are zero-based and end-exclusive.
+Original source retention is the operator's responsibility.
+
+### Revision behavior and recovery
+
+- The document ID identifies a corpus-relative source. Rename a file by
+  explicitly deleting its old source entry and ingesting it under the new
+  path. Deletions never remove source files. Missing files give an input
+  error; nothing scans for them automatically.
+- The revision ID hashes the exact source bytes. Logical chunk IDs also
+  incorporate parser version, chunk policy and model descriptor. An
+  unchanged source and pipeline reports `unchanged` without issuing new
+  document embedding or upsert requests. A chunk policy change rebuilds
+  that source. A change to the model name, digest, dimensions or prefixes
+  requires a new collection and manifest.
+- A blank source reports `empty` and leaves any indexed revision intact.
+  Use `delete` to unpublish it. Invalid formats, size limits, and model
+  rejection produce errors instead of silently truncating.
+- SQLite records staging IDs before Qdrant writes. A candidate becomes
+  searchable only after all upserts report completion and the manifest
+  publishes it in one transaction. Qdrant point IDs are scoped to each
+  publication attempt so delayed writes/deletes cannot target a later
+  attempt at the same logical revision. Search uses the manifest's active
+  generations as an allowlist **before** ranking, via the
+  [Qdrant Match Any filter](https://qdrant.tech/documentation/search/filtering/#match-any).
+  Use `DenseRetriever(provider, index, indexed_model=index.indexed_model())`
+  with a [RevisionIndex](claw_retrieval/ingestion.py); direct, unfiltered
+  repository searches bypass this guarantee.
+- If embedding or storage fails before publication, the previous revision
+  remains active. Retry the same source to clean up staged points and
+  rebuild. If cleanup fails after publication or deletion, visibility has
+  already changed; retry the same command to finish removing inactive
+  points. Summary `removed_chunks` counts IDs submitted for cleanup; some
+  staged IDs may never have been written. A timed-out write that applies
+  after cleanup could leave an unsearchable orphan; there is no background
+  garbage collector in M5.
+- Keep the manifest and Qdrant data together across restarts. Do not use
+  WAL mode, a network filesystem, or independently manipulate the
+  collection. If either side is lost, rebuild into a new pair. If the first
+  `init` creates the collection but does not commit the manifest, use a
+  fresh collection name; M5 does not adopt an existing collection.
+  Competing writers may receive a bounded manifest lock error or a
+  superseded-ingestion error; use one operator writer at a time and retry
+  the desired operation. Multi-host publication, authorization and
+  coordinated backup/restore are not designed in M5.
+
+### CLI smoke check
+
+With M1 already running, the model installed, and the Qdrant key exported
+using the instructions above, run from the repository root. The commands
+use a synthetic fixture and a new collection.
+
+```bash
+m5_dir=$(mktemp -d)
+mkdir "$m5_dir/corpus"
+printf '# River wildlife\n\nOtters hunt fish in rivers.\n' > "$m5_dir/corpus/river.md"
+export PYTHONPATH=retrieval-engine
+m5=(.venv/bin/python -m claw_retrieval.ingest_cli --state "$m5_dir/index.sqlite3"
+    --collection "claw_m5_manual_${m5_dir##*.}" --corpus fixtures)
+"${m5[@]}" init
+"${m5[@]}" ingest --root "$m5_dir/corpus" river.md
+"${m5[@]}" ingest --root "$m5_dir/corpus" river.md
+"${m5[@]}" search "What do otters eat?"
+printf '# River wildlife\n\nBeavers chew bark.\n' > "$m5_dir/corpus/river.md"
+"${m5[@]}" ingest --root "$m5_dir/corpus" --chunk-size 160 --overlap 20 river.md
+"${m5[@]}" search "What do beavers chew?"
+"${m5[@]}" delete river.md
+"${m5[@]}" search "What lives by the river?"
+```
+
+Expect `ready`, `indexed`, `unchanged`, then an otter match citing
+`river.md`. After updating, expect a new revision ID and no stale chunks.
+After deletion, expect `deleted` and an empty matches array. The manual
+example leaves an empty fixture collection; the automated live tests below
+delete their own collections.
+
+### Test and maintainer acceptance commands
+
+```bash
+PYTHONPATH=retrieval-engine .venv/bin/python -m unittest discover -s tests -v
+
+CLAW_RUN_INGESTION_INTEGRATION=1 PYTHONPATH=retrieval-engine \
+  .venv/bin/python -m unittest discover -s tests -p test_ingestion_live.py -v \
+  -k test_ingest_retrieve_replay_replace_delete
+
+CLAW_RUN_INGESTION_INTEGRATION=1 CLAW_INGESTION_MANUAL_RESTART=1 PYTHONPATH=retrieval-engine \
+  .venv/bin/python -m unittest discover -s tests -p test_ingestion_live.py -v \
+  -k test_search_after_operator_restarts_services
+```
+
+The offline suite uses fake embeddings, the in-process Qdrant SDK, and
+temporary SQLite manifests. It covers parser/chunker limits, credential and
+traversal exclusions, provenance, publication, idempotency, and failure
+injection without running a service. The live lifecycle test expects one
+pass: Markdown and Text are independently retrieved with provenance,
+unchanged replay leaves exactly two points, replacement removes the
+previous point, and explicit deletion leaves only the remaining document.
+Live tests use fresh randomly named collections and clean them up.
+
+For the restart test, wait for the prompt, then run in a second terminal
+from the repository root (keep both volumes):
+
+```bash
+docker compose --env-file .env -f deployment/compose.yaml restart ollama qdrant
+curl --fail --max-time 5 http://127.0.0.1:11434/api/tags --output /dev/null
+curl --fail --max-time 5 http://127.0.0.1:6333/readyz
+```
+
+Once both endpoints are ready, return to the test terminal and press Enter.
+Expect one pass: a new client retrieves the same point and provenance, the
+exact point count remains one, and the fixture collection is removed.

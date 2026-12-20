@@ -46,7 +46,13 @@ class RepositoryBackendError(VectorRepositoryError):
     """The backend rejected an operation or returned an invalid response."""
 
 
-class VectorRepository(Protocol):
+class VectorSearch(Protocol):
+    def search(self, vector: tuple[float, ...], *, limit: int) -> tuple[VectorMatch, ...]:
+        """Read nearest records in descending cosine similarity order."""
+        ...
+
+
+class VectorRepository(VectorSearch, Protocol):
     def initialize_collection(self) -> bool:
         """Validate the schema and return True only if this call created the collection."""
         ...
@@ -71,6 +77,16 @@ class VectorRepository(Protocol):
         """Delete a record by ID and wait for completion."""
         ...
 
-    def search(self, vector: tuple[float, ...], *, limit: int) -> tuple[VectorMatch, ...]:
-        """Read nearest records in descending cosine similarity order."""
+
+class RevisionVectorRepository(VectorRepository, Protocol):
+    """Additional storage operations used by the M5 revision view."""
+
+    def delete_batch(self, record_ids: Sequence[PointId]) -> None:
+        """Delete up to 128 IDs and wait for completion."""
+        ...
+
+    def search_active(
+        self, vector: tuple[float, ...], *, limit: int, generations: Sequence[str]
+    ) -> tuple[VectorMatch, ...]:
+        """Apply the generation allowlist before ranking; an empty list matches nothing."""
         ...
