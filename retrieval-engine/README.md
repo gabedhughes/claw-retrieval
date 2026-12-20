@@ -3,9 +3,9 @@
 ## M2: Text embedding provider
 
 The embedding provider is synchronous and uses only the standard library.
-Use Python 3.11 or newer for the M2 tests. Once M3 dependencies are installed,
-the same discovery command also runs M3's offline tests. Run the examples
-and tests from the repository root.
+Use Python 3.11 or newer for the M2 tests. The full test suite also needs
+the M3 dependencies described below. Run the examples and tests from the
+repository root.
 
 ## Contract
 
@@ -113,8 +113,9 @@ References: [Ollama embedding endpoint](https://docs.ollama.com/api/embed),
 
 Use the backend-neutral [`VectorRepository`](claw_retrieval/vector_repository.py)
 for storing precomputed vectors. The [Qdrant adapter](claw_retrieval/qdrant_repository.py)
-uses the official SDK over REST. It does not call the embedding provider or
-perform similarity search.
+uses the official SDK over REST and does not call the embedding provider.
+M3 covers record storage and lifecycle; M4 adds the read-only similarity
+search described below.
 
 | Operation | Behavior |
 | --- | --- |
@@ -213,7 +214,7 @@ CLAW_RUN_QDRANT_INTEGRATION=1 PYTHONPATH=retrieval-engine \
   .venv/bin/python -m unittest discover -s tests -p test_qdrant_live.py -v
 ```
 
-The first command runs mocked tests without a backend. With the M1 service
+The first command runs offline tests without a service by default. With the M1 service
 already running and the API key exported, the second command prints the
 server and SDK versions and checks that their major versions match and
 their minor versions differ by at most one (the

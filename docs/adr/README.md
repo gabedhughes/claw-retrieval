@@ -1,13 +1,17 @@
 # Architecture decision records
 
-These are proposals for maintainer review in the foundation PR. Mark them Accepted only after approval; mark rejected or superseded records rather than rewriting historical decisions. A new ADR should state the context, options, decision, rationale and consequences, plus a link to any record it supersedes.
+This index records accepted architectural decisions and how they relate to the current milestones. Keep historical decisions intact; record a new ADR when a foundational decision changes. A new ADR should state the context, options, decision, rationale, and consequences, and link to any record it supersedes.
 
-| Record | Proposed decision | Status |
-| --- | --- | --- |
-| [0001](0001-use-qdrant.md) | Qdrant for persistent vector retrieval | Accepted |
-| [0002](0002-python-reference-engine.md) | Python reference engine; Rust only after measurement | Accepted |
-| [0003](0003-separate-inference-services.md) | Separate inference and storage behind interfaces | Accepted |
-| [0004](0004-explicit-agent-retrieval.md) | Thin explicit OpenClaw tool adapter | Accepted |
+| Record | Decision | Status | Implementation |
+| --- | --- | --- | --- |
+| [0001](0001-use-qdrant.md) | Qdrant for persistent vector retrieval | Accepted | M3 adds compatible collection setup and record storage; M4 adds cosine nearest-neighbor search. |
+| [0002](0002-python-reference-engine.md) | Python reference engine; Rust only after measurement | Accepted | M2–M4 implement and test the internal Python interfaces. The HTTP API is M6. |
+| [0003](0003-separate-inference-services.md) | Separate inference and storage behind interfaces | Accepted | M2 uses Ollama through the embedding provider; M3 uses Qdrant through the repository; M4 composes both. |
+| [0004](0004-explicit-agent-retrieval.md) | Thin explicit OpenClaw tool adapter | Accepted | The plugin is planned for M7; M4 provides the internal retriever, not the agent tool. |
+
+See the [retrieval engine guide](../../retrieval-engine/README.md) for M2–M4
+usage, configuration, and validation, and the [roadmap](../ROADMAP.md) for
+maintainer acceptance status.
 
 ## Decision boundaries
 

@@ -1,6 +1,20 @@
 # Architecture
 
-Status: Proposed for foundation PR review. These are target contracts and logical boundaries, not a description of working software.
+This document describes the target architecture. The [retrieval engine guide](../retrieval-engine/README.md) documents the implemented Python interfaces, configuration, and tests.
+
+## Implemented through M4
+
+| Stage | Implemented behavior |
+| --- | --- |
+| M2 — Embeddings | The provider interface separates query and document encoding from Ollama. The adapter uses the configured EmbeddingGemma model, rejects silent truncation, and validates vector counts, dimensions, and values. |
+| M3 — Vector storage | The Qdrant adapter initializes compatible cosine collections idempotently, rejects schema mismatches without modifying data, and waits for upserts and deletes to complete. |
+| M4 — Dense retrieval | The retriever checks the query provider against the model descriptor supplied for the index, then searches one collection selected by trusted configuration. Results carry record IDs, raw cosine scores, and stored provenance metadata. Top-k defaults to 5; a minimum score is optional and disabled by default. |
+
+M4 uses pre-cut synthetic passages for its baseline. It does not implement
+metadata filters, a persisted collection-to-model binding, a calibrated
+threshold, ingestion, or an external API. Keep the collection and embedding
+model stable while a retriever is in use. For milestone acceptance status, see
+the [roadmap](ROADMAP.md).
 
 ## Context and goals
 
@@ -81,7 +95,7 @@ Search, storage and model execution remain independently measurable.
 
 ## Proposed internal interfaces
 
-Use typed interfaces with dependency injection; implementations are assigned in later PRs.
+The entries below describe the target interfaces. For the current M2–M4 signatures, see the [retrieval engine guide](../retrieval-engine/README.md). In particular, M4 does not yet implement the filtered query and revision deletion described here.
 
 - **EmbeddingProvider:** encode_documents(inputs), encode_query(query), describe_model(). The descriptor includes model name, tested digest, dimensions and encoding/prefix configuration.
 - **VectorRepository:** validate_collection(descriptor), upsert_passages(batch), query(vector, mandatory_filter, limit), delete_revision(scope). Deletion is administrative, never an agent tool in MVP.
