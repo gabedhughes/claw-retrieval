@@ -167,18 +167,20 @@ class QdrantRepositoryTests(unittest.TestCase):
 
 
 class QdrantRestTests(unittest.TestCase):
-    def test_official_sdk_serializes_completed_write_contract(self) -> None:
+    def test_official_sdk_serializes_completed_writes_and_active_search(self) -> None:
         local = QdrantClient(":memory:")
         self.addCleanup(local.close)
         local.create_collection("m3_unit", models.VectorParams(size=2, distance=models.Distance.COSINE))
         info = local.get_collection("m3_unit").model_dump(mode="json")
-        writes: list[Request] = []
+        operations: list[Request] = []
 
         def respond(request: Request) -> Response:
             self.assertEqual(request.headers.get("api-key"), "mock-value")
             if request.method == "GET" and request.url.path == "/collections/m3_unit":
                 return Response(200, json={"status": "ok", "result": info})
-            writes.append(request)
+            operations.append(request)
+            if request.url.path.endswith("/points/query"):
+                return Response(200, json={"status": "ok", "result": {"points": []}})
             return Response(200, json={"status": "ok", "result": {"status": "completed"}})
 
         with patch("claw_retrieval.qdrant_repository.QdrantClient",
@@ -189,13 +191,20 @@ class QdrantRestTests(unittest.TestCase):
             )
         self.addCleanup(repository.close)
         repository.upsert(VectorRecord(1, (1.0, 0.0), {"fixture": True}))
-        repository.delete(1)
-        self.assertEqual([(r.method, r.url.path) for r in writes], [
+        repository.delete_batch([1, 2])
+        self.assertEqual(repository.search_active((1.0, 0.0), limit=5, generations=[]), ())
+        self.assertEqual(repository.search_active((1.0, 0.0), limit=5, generations=["fixture"]), ())
+        self.assertEqual([(r.method, r.url.path) for r in operations], [
             ("PUT", "/collections/m3_unit/points"),
             ("POST", "/collections/m3_unit/points/delete"),
+            ("POST", "/collections/m3_unit/points/query"),
         ])
-        for request in writes:
+        upsert, delete, query = operations
+        for request in (upsert, delete):
             self.assertEqual(request.url.params["wait"], "true")
             self.assertEqual(request.url.params["timeout"], "7")
-        self.assertEqual(json.loads(writes[0].content)["points"][0]["payload"], {"fixture": True})
-        self.assertEqual(json.loads(writes[1].content)["points"], [1])
+        self.assertEqual(json.loads(upsert.content)["points"][0]["payload"], {"fixture": True})
+        self.assertEqual(json.loads(delete.content)["points"], [1, 2])
+        self.assertEqual(json.loads(query.content)["filter"], {
+            "must": [{"key": "ingestion_generation", "match": {"any": ["fixture"]}}],
+        })

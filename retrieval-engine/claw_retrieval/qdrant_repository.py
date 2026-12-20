@@ -168,24 +168,48 @@ class QdrantVectorRepository:
         return VectorRecord(point_id, vector, record.payload or {})
 
     def delete(self, record_id: PointId) -> None:
-        point_id = self._point_id(record_id)
+        self.delete_batch([record_id])
+
+    def delete_batch(self, record_ids: Sequence[PointId]) -> None:
+        if not 1 <= len(record_ids) <= _MAX_BATCH:
+            raise RepositoryInputError(f"Supply 1 to {_MAX_BATCH} record IDs.")
+        ids = [self._point_id(record_id) for record_id in record_ids]
         self.validate_collection()
         with self._request("delete record"):
             result = self._client.delete(
                 collection_name=self._collection,
-                points_selector=models.PointIdsList(points=[point_id]),
+                points_selector=models.PointIdsList(points=ids),
                 wait=True,
                 timeout=self._timeout,
             )
         self._require_completed(result)
 
     def search(self, vector: tuple[float, ...], *, limit: int) -> tuple[VectorMatch, ...]:
+        return self._search(vector, limit=limit, generations=None)
+
+    def search_active(
+        self, vector: tuple[float, ...], *, limit: int, generations: Sequence[str]
+    ) -> tuple[VectorMatch, ...]:
+        return self._search(vector, limit=limit, generations=generations)
+
+    def _search(
+        self, vector: tuple[float, ...], *, limit: int, generations: Sequence[str] | None
+    ) -> tuple[VectorMatch, ...]:
         if type(limit) is not int or not 1 <= limit <= MAX_SEARCH_RESULTS:
             raise RepositoryInputError(f"Search limit must be between 1 and {MAX_SEARCH_RESULTS}.")
         query = self._vector(vector)
         if not any(query):
             raise RepositoryInputError("Cosine similarity requires a nonzero query vector.")
         self.validate_collection()
+        query_filter = None
+        if generations is not None:
+            if not generations:
+                return ()
+            query_filter = models.Filter(must=[
+                models.FieldCondition(
+                    key="ingestion_generation", match=models.MatchAny(any=list(generations))
+                )
+            ])
         with self._request("search records"):
             points = self._client.query_points(
                 collection_name=self._collection,
@@ -194,9 +218,14 @@ class QdrantVectorRepository:
                 with_payload=True,
                 with_vectors=False,
                 timeout=self._timeout,
+                query_filter=query_filter,
             ).points
         if len(points) > limit or any(not math.isfinite(point.score) for point in points):
             raise RepositoryBackendError("Qdrant returned invalid search results.")
+        if generations is not None and any(
+            (point.payload or {}).get("ingestion_generation") not in generations for point in points
+        ):
+            raise RepositoryBackendError("Qdrant returned a record outside the active revisions.")
         ranked = sorted(points, key=lambda point: point.score, reverse=True)
         return tuple(VectorMatch(point.id, point.score, point.payload or {}) for point in ranked)
 

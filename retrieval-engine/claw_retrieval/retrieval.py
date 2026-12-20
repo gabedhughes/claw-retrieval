@@ -3,7 +3,7 @@
 import math
 
 from .embeddings import EmbeddingInputError, EmbeddingModel, EmbeddingProvider, EmbeddingProviderError
-from .vector_repository import MAX_SEARCH_RESULTS, VectorMatch, VectorRepository, VectorRepositoryError
+from .vector_repository import MAX_SEARCH_RESULTS, VectorMatch, VectorRepositoryError, VectorSearch
 
 _MAX_QUERY_BYTES = 32 * 1024
 
@@ -30,7 +30,7 @@ class RetrievalStorageError(RetrievalError):
 
 class DenseRetriever:
     def __init__(
-        self, provider: EmbeddingProvider, repository: VectorRepository, *, indexed_model: EmbeddingModel
+        self, provider: EmbeddingProvider, repository: VectorSearch, *, indexed_model: EmbeddingModel
     ) -> None:
         try:
             model = provider.describe_model()
