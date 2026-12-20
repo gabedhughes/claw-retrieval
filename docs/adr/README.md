@@ -8,8 +8,9 @@ This index records accepted architectural decisions and how they relate to the c
 | [0002](0002-python-reference-engine.md) | Python reference engine; Rust only after measurement | Accepted | M2–M4 implement and test the internal Python interfaces. The HTTP API is M6. |
 | [0003](0003-separate-inference-services.md) | Separate inference and storage behind interfaces | Accepted | M2 uses Ollama through the embedding provider; M3 uses Qdrant through the repository; M4 composes both. |
 | [0004](0004-explicit-agent-retrieval.md) | Thin explicit OpenClaw tool adapter | Accepted | The plugin is planned for M7; M4 provides the internal retriever, not the agent tool. |
+| [0005](0005-document-ingestion-pipeline.md) | Document ingestion and revision publication | Accepted | M5 adds operator-controlled Text and Markdown ingestion with manifest-backed revision visibility. |
 
-See the [retrieval engine guide](../../retrieval-engine/README.md) for M2–M4
+See the [retrieval engine guide](../../retrieval-engine/README.md) for M2–M5
 usage, configuration, and validation, and the [roadmap](../ROADMAP.md) for
 maintainer acceptance status.
 

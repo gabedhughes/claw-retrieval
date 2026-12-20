@@ -184,8 +184,9 @@ operational simplicity over premature optimization.
 
 Offline tests cover provenance, idempotency, and recovery from failed
 embedding, partial writes, and failed cleanup. The maintainer reported
-that the M5 live tests passed. See the [retrieval engine guide](../../retrieval-engine/README.md)
-for the lifecycle and restart checks.
+that the M5 live tests passed and accepted the milestone on 2026-12-19.
+See the [retrieval engine guide](../../retrieval-engine/README.md) for the
+lifecycle and restart checks.
 
 ## Related ADRs
 

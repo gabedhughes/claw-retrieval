@@ -11,7 +11,7 @@ Each milestone is a proposed, independently reviewable slice. Dates and performa
 | M2 | Typed embedding provider interface and Ollama adapter | Real document/query embeddings are finite, nonempty and same expected dimension; inspect GPU/CPU use; reject overly long inputs; confirm timeout and model unavailable paths. | Complete | 2026-12-19 | #4 |
 | M3 | Backend-independent vector repository with a Qdrant adapter | Verify idempotent collection setup, non-destructive schema rejection, completed single and batch upserts without duplicate IDs, reads and deletion by ID, and vector and metadata persistence across a Qdrant restart. Verify bounded service-loss errors and cleanup of isolated test collections. | Complete | 2026-12-19 | #5 |
 | M4 | Dense retrieval and baseline evaluation | Index a small permitted fixture corpus; return relevant passages for paraphrased questions; report Recall@K, MRR and latency; verify provenance and an unanswerable query returns no evidence when threshold policy warrants it. | Complete | 2026-12-19 | #6 |
-| M5 | Text/Markdown ingestion, chunks, revisions | Reindex identical fixture without duplication; modified and deleted sources behave as documented; failed indexing never activates a partial revision; locators resolve; credential and traversal exclusions verified. | In Progress | — | #7 |
+| M5 | Text/Markdown ingestion, chunks, revisions | Reindex identical fixture without duplication; modified and deleted sources behave as documented; failed indexing never activates a partial revision; locators resolve; credential and traversal exclusions verified. | Complete | 2026-12-19 | #7 |
 
 ## Phase B — independently usable MVP
 

@@ -98,7 +98,11 @@ Search, storage and model execution remain independently measurable.
 
 ## Proposed internal interfaces
 
-The entries below describe the target interfaces. For the current M2–M4 signatures, see the [retrieval engine guide](../retrieval-engine/README.md). In particular, M4 does not yet implement the filtered query and revision deletion described here.
+The entries below describe the target interfaces. For the implemented M2–M5
+interfaces, see the [retrieval engine guide](../retrieval-engine/README.md).
+M5 supports active-generation filtering and operator-controlled deletion
+for ingestion-managed collections, not the general authorization filter
+or scoped revision-deletion interface proposed below.
 
 - **EmbeddingProvider:** encode_documents(inputs), encode_query(query), describe_model(). The descriptor includes model name, tested digest, dimensions and encoding/prefix configuration.
 - **VectorRepository:** validate_collection(descriptor), upsert_passages(batch), query(vector, mandatory_filter, limit), delete_revision(scope). Deletion is administrative, never an agent tool in MVP.
