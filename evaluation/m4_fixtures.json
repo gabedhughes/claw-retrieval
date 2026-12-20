@@ -1,0 +1,16 @@
+{
+  "version": "m4-synthetic-v1",
+  "passages": [
+    {"id": 1, "document_id": "office-network", "locator": "Branch link", "text": "The two office networks exchange routes using OSPF across the branch link."},
+    {"id": 2, "document_id": "office-network", "locator": "Wireless access", "text": "The guest wireless network uses a separate VLAN so visitors cannot reach the corporate subnet."},
+    {"id": 3, "document_id": "office-network", "locator": "DNS", "text": "The local resolver translates internal hostnames into IP addresses and caches the answers."},
+    {"id": 4, "document_id": "garden-guide", "locator": "Watering", "text": "Water tomato plants at the roots early in the morning, and keep the foliage dry."}
+  ],
+  "queries": [
+    {"text": "Which routing protocol shares paths between the offices?", "relevant_ids": [1]},
+    {"text": "How are visitors kept away from the company network?", "relevant_ids": [2]},
+    {"text": "What turns local machine names into network addresses?", "relevant_ids": [3]},
+    {"text": "When should I irrigate the tomatoes and where should the water go?", "relevant_ids": [4]}
+  ],
+  "unanswerable_query": "What temperature should I use to bake sourdough bread?"
+}

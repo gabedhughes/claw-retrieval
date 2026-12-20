@@ -14,12 +14,14 @@ from qdrant_client.common.client_exceptions import ResourceExhaustedResponse
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from .vector_repository import (
+    MAX_SEARCH_RESULTS,
     CollectionSchemaError,
     PointId,
     RepositoryBackendError,
     RepositoryConfigurationError,
     RepositoryInputError,
     RepositoryTimeoutError,
+    VectorMatch,
     VectorRecord,
 )
 
@@ -176,6 +178,27 @@ class QdrantVectorRepository:
                 timeout=self._timeout,
             )
         self._require_completed(result)
+
+    def search(self, vector: tuple[float, ...], *, limit: int) -> tuple[VectorMatch, ...]:
+        if type(limit) is not int or not 1 <= limit <= MAX_SEARCH_RESULTS:
+            raise RepositoryInputError(f"Search limit must be between 1 and {MAX_SEARCH_RESULTS}.")
+        query = self._vector(vector)
+        if not any(query):
+            raise RepositoryInputError("Cosine similarity requires a nonzero query vector.")
+        self.validate_collection()
+        with self._request("search records"):
+            points = self._client.query_points(
+                collection_name=self._collection,
+                query=list(query),
+                limit=limit,
+                with_payload=True,
+                with_vectors=False,
+                timeout=self._timeout,
+            ).points
+        if len(points) > limit or any(not math.isfinite(point.score) for point in points):
+            raise RepositoryBackendError("Qdrant returned invalid search results.")
+        ranked = sorted(points, key=lambda point: point.score, reverse=True)
+        return tuple(VectorMatch(point.id, point.score, point.payload or {}) for point in ranked)
 
     @staticmethod
     def _require_completed(result: models.UpdateResult) -> None:

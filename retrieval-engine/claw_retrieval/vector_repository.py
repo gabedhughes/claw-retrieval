@@ -5,6 +5,7 @@ from typing import Protocol, Sequence, Union
 
 PointId = int | str
 JsonValue = Union[None, bool, int, float, str, list["JsonValue"], dict[str, "JsonValue"]]
+MAX_SEARCH_RESULTS = 20
 
 
 @dataclass(frozen=True)
@@ -12,6 +13,13 @@ class VectorRecord:
     id: PointId
     vector: tuple[float, ...]
     metadata: dict[str, JsonValue] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class VectorMatch:
+    id: PointId
+    score: float
+    metadata: dict[str, JsonValue]
 
 
 class VectorRepositoryError(Exception):
@@ -61,4 +69,8 @@ class VectorRepository(Protocol):
 
     def delete(self, record_id: PointId) -> None:
         """Delete a record by ID and wait for completion."""
+        ...
+
+    def search(self, vector: tuple[float, ...], *, limit: int) -> tuple[VectorMatch, ...]:
+        """Read nearest records in descending cosine similarity order."""
         ...

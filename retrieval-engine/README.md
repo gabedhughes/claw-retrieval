@@ -289,3 +289,63 @@ collection when finished; the repository has no collection deletion API.
 Keep the root `.env` ignored and untracked. Do not print the resolved
 Compose environment or enable shell tracing while handling the API key.
 Unset `QDRANT_API_KEY` in the shell when no longer needed.
+
+## M4: Dense retrieval
+
+Inject an [embedding provider](claw_retrieval/embeddings.py) and a
+[vector repository](claw_retrieval/vector_repository.py) into
+[`DenseRetriever`](claw_retrieval/retrieval.py). Supply the model descriptor
+captured when the selected collection was populated, not one freshly read
+from the query provider for an existing index:
+
+```python
+retriever = DenseRetriever(provider, repository, indexed_model=indexed_model)
+matches = retriever.search("Which protocol shares routing information?", top_k=5)
+```
+
+Startup checks the model name, digest, dimensions, and both encoding
+prefixes. The index producer must store and supply that descriptor;
+M4 does not persist it in Qdrant or detect later model-tag changes.
+Treat the tag and collection as stable for the lifetime of the retriever.
+Do not mix corpora or trust a query to select the collection. This
+milestone has no metadata filters or multi-corpus authorization.
+
+Each read-only search returns ranked `VectorMatch` values with record ID,
+raw cosine similarity, and the original metadata. Scores are **not**
+confidence probabilities. The default `top_k` is 5 (allowed range: 1–20).
+An optional `min_score` from −1 to 1 keeps scores at or above that cutoff;
+it is disabled by default. There is no calibrated production cutoff.
+Queries must be nonblank UTF-8 text at most 32 KiB; the model may have a
+smaller token budget. Invalid input, mismatched models, embedding failures,
+and storage failures raise separate `RetrievalError` subtypes. An empty
+index or a threshold that removes all matches returns an empty tuple.
+
+### Baseline acceptance
+
+Run the mocked and deterministic local tests from the repository root:
+
+```bash
+PYTHONPATH=retrieval-engine .venv/bin/python -m unittest discover -s tests -p test_retrieval.py -v
+```
+
+With M1 already running, the M2 model installed, and `QDRANT_API_KEY`
+exported as described above, run the opt-in baseline:
+
+```bash
+CLAW_RUN_RETRIEVAL_INTEGRATION=1 PYTHONPATH=retrieval-engine \
+  .venv/bin/python -m unittest discover -s tests -p test_retrieval_live.py -v
+```
+
+The baseline creates and removes its own randomly named collection. It
+uses [synthetic fixtures](../evaluation/m4_fixtures.json) with fixed
+passage IDs, source locators, and relevance labels. Expect the relevant
+passage in the top two for each of four paraphrases (Recall@2 of 1.0),
+preserved provenance, no results from the empty collection, and no
+results for the unanswerable fixture at the explicit 1.0 cutoff. That
+cutoff exercises the no-evidence path, not a production relevance policy.
+
+The report includes the fixture version, installed model digest, Qdrant
+version, macro Recall@2, MRR@2, and p50/p95 end-to-end query latency in
+milliseconds. MRR@2 counts a miss as zero. Timings are warm because the
+model was already used to build the fixture collection. Four queries
+give a smoke baseline, not a stable latency benchmark or a tuned cutoff.
