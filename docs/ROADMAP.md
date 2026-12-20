@@ -4,33 +4,33 @@ Each milestone is a proposed, independently reviewable slice. Dates and performa
 
 ## Phase A — foundation and core modules
 
-| Milestone | Scope / deliverable | Maintainer acceptance gate |
-| --- | --- | --- |
-| M0 | Documentation-only PR, ADR review, developer environment | Review architecture, security model, scope, license decision and staged diff. Confirm WSL/Docker/GPU preflight. No application code. |
-| M1 | Docker Compose infrastructure: Ollama and Qdrant | Verify GPU access, health endpoints, persistent volume survives restart, ports are not exposed beyond intended local interfaces, record exact image/model versions and digests. |
-| M2 | Typed embedding provider interface and Ollama adapter | Real document/query embeddings are finite, nonempty and same expected dimension; inspect GPU/CPU use; reject overly long inputs; confirm timeout and model unavailable paths. |
-| M3 | Qdrant repository module | Create and validate compatible collection; upsert/read/query synthetic vectors; check idempotency and payload filtering; reject mismatched dimensions; demonstrate persistence and bounded failure on service loss. |
-| M4 | Dense retrieval and baseline evaluation | Index a small permitted fixture corpus; return relevant passages for paraphrased questions; report Recall@K, MRR and latency; verify provenance and an unanswerable query returns no evidence when threshold policy warrants it. |
-| M5 | Text/Markdown ingestion, chunks, revisions | Reindex identical fixture without duplication; modified and deleted sources behave as documented; failed indexing never activates a partial revision; locators resolve; credential and traversal exclusions verified. |
+| Milestone | Scope / deliverable | Maintainer acceptance gate | Status | Completed | Issue |
+| --- | --- | --- | --- | --- | --- |
+| M0 | Documentation-only PR, ADR review, developer environment | Review architecture, security model, scope, license decision and staged diff. Confirm WSL/Docker/GPU preflight. No application code. | Complete | 2026-12-19 | #2 | 
+| M1 | Docker Compose infrastructure: Ollama and Qdrant | Verify GPU access, health endpoints, persistent volume survives restart, ports are not exposed beyond intended local interfaces, record exact image/model versions and digests. | Complete | 2026-12-19 | #3 |
+| M2 | Typed embedding provider interface and Ollama adapter | Real document/query embeddings are finite, nonempty and same expected dimension; inspect GPU/CPU use; reject overly long inputs; confirm timeout and model unavailable paths. | In Progress | — | #4 |
+| M3 | Qdrant repository module | Create and validate compatible collection; upsert/read/query synthetic vectors; check idempotency and payload filtering; reject mismatched dimensions; demonstrate persistence and bounded failure on service loss. | Planned | — | #5 |
+| M4 | Dense retrieval and baseline evaluation | Index a small permitted fixture corpus; return relevant passages for paraphrased questions; report Recall@K, MRR and latency; verify provenance and an unanswerable query returns no evidence when threshold policy warrants it. | Planned | — | #6 |
+| M5 | Text/Markdown ingestion, chunks, revisions | Reindex identical fixture without duplication; modified and deleted sources behave as documented; failed indexing never activates a partial revision; locators resolve; credential and traversal exclusions verified. | Planned | — | #7 |
 
 ## Phase B — independently usable MVP
 
-| Milestone | Scope / deliverable | Maintainer acceptance gate |
-| --- | --- | --- |
-| M6 | FastAPI retrieval service, OpenAPI contract, basic token auth | Search via curl with valid token; invalid/missing auth, bounds, backend timeout and readiness tested. Evidence is bounded and citations resolve to the expected fixture revision. |
-| M7 | OpenClaw TypeScript adapter | Register a version-verified optional read-only search tool, call against live API from an approved primary agent, verify the returned evidence and citations. Test denied access, malformed input, unavailable backend; confirm no direct Qdrant/host access. |
+| Milestone | Scope / deliverable | Maintainer acceptance gate | Status | Completed | Issue |
+| --- | --- | --- | --- | --- | --- |
+| M6 | FastAPI retrieval service, OpenAPI contract, basic token auth | Search via curl with valid token; invalid/missing auth, bounds, backend timeout and readiness tested. Evidence is bounded and citations resolve to the expected fixture revision. | Planned | — | — |
+| M7 | OpenClaw TypeScript adapter | Register a version-verified optional read-only search tool, call against live API from an approved primary agent, verify the returned evidence and citations. Test denied access, malformed input, unavailable backend; confirm no direct Qdrant/host access. | Planned | — | — |
 
 M7 is the MVP exit: a local-first text retrieval service and a working explicit OpenClaw search tool. Use synthetic/public data only until security controls appropriate to the chosen deployment are validated. A standalone API can be useful even if agent authentication compatibility is still being investigated.
 
 ## Phase C — measured retrieval improvements
 
-| Milestone | Scope / deliverable | Maintainer acceptance gate |
-| --- | --- | --- |
-| M8 | Keyword/sparse retrieval and rank fusion | Compare dense-only vs hybrid on fixed semantic and exact-term questions; report accuracy and latency differences with no invented normalization. |
-| M9 | Cross-encoder reranking | Measure relevance improvement over M8 and GPU memory/latency on the RTX 5060; document when to bypass reranking. |
-| M10 | Structured documents, hierarchical chunks, read/expand | Verify heading, table, page and section fidelity; expansions preserve provenance and enforce the same authorization as search. |
-| M11 | Agent-specific authentication, domain ACLs, revision history | Deny unauthorized search, direct read, expansion and cached results; test valid role scopes, revocation and prohibited cross-agent transfers. |
-| M12 | Operational readiness: metrics, backups, deployment, CI | Observe meaningful failures in metrics, restore a snapshot and original corpus, compare recovered results, rerun integration tests, document runbooks and secrets rotation. |
+| Milestone | Scope / deliverable | Maintainer acceptance gate | Status | Completed | Issue |
+| --- | --- | --- | --- | --- | --- |
+| M8 | Keyword/sparse retrieval and rank fusion | Compare dense-only vs hybrid on fixed semantic and exact-term questions; report accuracy and latency differences with no invented normalization. | Planned | — | — |
+| M9 | Cross-encoder reranking | Measure relevance improvement over M8 and GPU memory/latency on the RTX 5060; document when to bypass reranking. | Planned | — | — |
+| M10 | Structured documents, hierarchical chunks, read/expand | Verify heading, table, page and section fidelity; expansions preserve provenance and enforce the same authorization as search. | Planned | — | — |
+| M11 | Agent-specific authentication, domain ACLs, revision history | Deny unauthorized search, direct read, expansion and cached results; test valid role scopes, revocation and prohibited cross-agent transfers. | Planned | — | — |
+| M12 | Operational readiness: metrics, backups, deployment, CI | Observe meaningful failures in metrics, restore a snapshot and original corpus, compare recovered results, rerun integration tests, document runbooks and secrets rotation. | Planned | — | — |
 
 ## Phase D — research / future extensions
 
