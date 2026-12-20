@@ -2,7 +2,7 @@
 
 A modular, local-first document retrieval service for AI agents.
 
-**Status:** M1 provides the local Ollama and Qdrant Compose stack. M2–M4 provide a Python embedding adapter, persistent vector storage, and read-only dense retrieval with a synthetic evaluation fixture. M5 adds operator-controlled Text and Markdown ingestion, pending live acceptance. The HTTP API and OpenClaw plugin are later milestones. No production security guarantees.
+**Status:** Milestones through M5 are complete. M1 provides the local Ollama and Qdrant Compose stack. M2–M4 provide a Python embedding adapter, persistent vector storage, and read-only dense retrieval with a synthetic evaluation fixture. M5 adds operator-controlled Text and Markdown ingestion with revision management. The HTTP API and OpenClaw plugin are later milestones. No production security guarantees.
 
 ClawRetrieval is an infrastructure engineering project that explores how an assistant can retrieve reliable, source-linked knowledge from a private document corpus without coupling its knowledge base to a single language model or agent framework.
 
