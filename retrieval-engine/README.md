@@ -1,8 +1,11 @@
-# M2: Text embedding provider
+# Python retrieval engine
 
-The provider is a synchronous Python interface with no third-party
-dependencies. Use Python 3.11 or newer to run the test suite. Run the
-examples and test commands below from the repository root.
+## M2: Text embedding provider
+
+The embedding provider is synchronous and uses only the standard library.
+Use Python 3.11 or newer for the M2 tests. Once M3 dependencies are installed,
+the same discovery command also runs M3's offline tests. Run the examples
+and tests from the repository root.
 
 ## Contract
 
@@ -79,7 +82,7 @@ switch the prompt format or pull weights.
 Run the offline suite (three live checks skip by default):
 
 ```bash
-PYTHONPATH=retrieval-engine python3 -m unittest discover -s tests -v
+PYTHONPATH=retrieval-engine python3 -m unittest discover -s tests -p 'test_ollama*.py' -v
 ```
 
 With Ollama already running and the M1 model already installed (see the
@@ -105,3 +108,184 @@ mocks; the live suite does not modify services or inject a network fault.
 References: [Ollama embedding endpoint](https://docs.ollama.com/api/embed),
 [Ollama model list](https://docs.ollama.com/api/tags), and
 [Google's EmbeddingGemma 2 model card](https://ai.google.dev/gemma/docs/embeddinggemma/model_card_2).
+
+## M3: Vector repository
+
+Use the backend-neutral [`VectorRepository`](claw_retrieval/vector_repository.py)
+for storing precomputed vectors. The [Qdrant adapter](claw_retrieval/qdrant_repository.py)
+uses the official SDK over REST. It does not call the embedding provider or
+perform similarity search.
+
+| Operation | Behavior |
+| --- | --- |
+| `initialize_collection()` | Create if missing, otherwise validate without changing it. Return `True` only if this call created it. |
+| `validate_collection()` | Require one unnamed dense float32 cosine vector of the configured dimension, with no sparse or multivector schema. |
+| `upsert(record)`, `upsert_batch(records)` | Insert or replace a record by stable ID, including its metadata. Validate the entire batch first. Return only after Qdrant reports completion. |
+| `get(id)` | Return the stored vector and metadata, or `None` for a missing ID. Backend failures raise an exception, not `None`. |
+| `delete(id)` | Delete only the specified ID. Wait for completion; a missing ID is a no-op. |
+
+Record IDs are unsigned 64-bit integers or UUID strings. Each batch accepts
+1–128 distinct IDs, and each metadata object is limited to 64 KiB of JSON.
+Vectors must contain finite float32-compatible values and match the expected
+dimension. Qdrant normalizes cosine vectors on upload, so the vector read
+from storage can differ from the original by normalization and float32
+rounding. JSON metadata is not normalized.
+
+The repository checks the collection before record operations. It never
+deletes or alters a mismatched collection. Use a different versioned
+collection when changing vector dimensions or embedding identity; M3
+checks storage schema, not the model identity of a vector. The repository
+does not retry mutations after a timeout; the server may still apply them.
+Check the affected IDs before deciding whether to retry.
+
+| Exception | Meaning |
+| --- | --- |
+| `RepositoryConfigurationError` | Invalid endpoint, key, collection name, dimension, or timeout. |
+| `RepositoryInputError` | Invalid ID, vector, metadata, or batch. |
+| `CollectionSchemaError` | Existing collection has an incompatible schema. |
+| `RepositoryTimeoutError` | Request timed out or a write did not report completion. |
+| `RepositoryBackendError` | Backend or response failure. Messages omit raw server bodies and credentials. |
+
+### Installation and configuration
+
+The direct dependency pins are in [requirements.txt](requirements.txt),
+with a resolved [Python 3.14 lock](requirements-py314.lock) for the local
+Linux environment. The M1 image digest is the index digest published for
+[Qdrant v1.20.4](https://hub.docker.com/layers/qdrant/qdrant/v1.20.4/images/sha256-4868e8a12c0bd99dff4bf3f532ae52b5137f9a905901f50b5de15b3b9c8cfa82).
+The pinned SDK, `qdrant-client==1.20.1`, is on the same minor release line.
+To install with that interpreter:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r retrieval-engine/requirements-py314.lock
+```
+
+The repository takes explicit constructor arguments. A caller can reuse
+the settings in [the environment template](../.env.example):
+
+| Environment variable | Value |
+| --- | --- |
+| `QDRANT_URL` | M1 REST endpoint, normally `http://127.0.0.1:6333`. Use HTTPS for remote access. |
+| `QDRANT_API_KEY` | Required; supply the M1 key from the operator's environment or secret source. |
+| `QDRANT_COLLECTION` | Operator-selected, versioned collection name. Live tests ignore it. |
+| `QDRANT_TIMEOUT` | Positive number of seconds; the examples and repository default to 5. This bounds individual SDK requests, not a multi-request repository operation. |
+
+For M1, export the key in your current Bash session without putting it in
+shell history. Use a synthetic collection for the first example:
+
+```bash
+read -r -s -p 'M1 Qdrant API key: ' QDRANT_API_KEY
+printf '\n'
+export QDRANT_API_KEY
+PYTHONPATH=retrieval-engine .venv/bin/python - <<'PY'
+import os
+from uuid import uuid4
+from claw_retrieval.qdrant_repository import QdrantVectorRepository
+from claw_retrieval.vector_repository import VectorRecord
+
+name = f"claw_m3_manual_{uuid4().hex}"
+repo = QdrantVectorRepository(
+    url=os.environ.get("QDRANT_URL", "http://127.0.0.1:6333"),
+    api_key=os.environ["QDRANT_API_KEY"],
+    collection=name,
+    dimensions=2,
+    timeout=int(os.environ.get("QDRANT_TIMEOUT", "5")),
+)
+try:
+    if not repo.initialize_collection():
+        raise RuntimeError("Expected to create a new fixture collection")
+    repo.upsert(VectorRecord(1, (1.0, 0.0), {"fixture": True}))
+    print(name, repo.get(1))
+finally:
+    repo.close()
+PY
+```
+
+Expect one synthetic record and note the generated collection name for the
+restart check. In an application, pass the configured collection and the
+expected vector dimension. Close the adapter when done.
+
+### Tests and maintainer acceptance
+
+```bash
+PYTHONPATH=retrieval-engine .venv/bin/python -m unittest discover -s tests -v
+CLAW_RUN_QDRANT_INTEGRATION=1 PYTHONPATH=retrieval-engine \
+  .venv/bin/python -m unittest discover -s tests -p test_qdrant_live.py -v
+```
+
+The first command runs mocked tests without a backend. With the M1 service
+already running and the API key exported, the second command prints the
+server and SDK versions and checks that their major versions match and
+their minor versions differ by at most one (the
+[SDK compatibility rule](https://github.com/qdrant/qdrant-client/blob/v1.20.1/qdrant_client/common/version_check.py)).
+It also checks collection initialization, immediate reads, batch replay,
+metadata, incompatible dimension rejection, and deletion. The test can
+only clean up the randomly named collection it created; it never uses the
+configured application collection. The exact record count must remain
+two after replay and after the incompatible initialization attempt.
+
+For a guided persistence check, enable the interactive test:
+
+```bash
+CLAW_RUN_QDRANT_INTEGRATION=1 CLAW_QDRANT_MANUAL_RESTART=1 PYTHONPATH=retrieval-engine \
+  .venv/bin/python -m unittest discover -s tests -p test_qdrant_live.py -v \
+  -k test_persists_across_operator_restart
+```
+
+When the test pauses, run these commands in another terminal from the
+repository root. Do not remove the volume:
+
+```bash
+docker compose --env-file .env -f deployment/compose.yaml restart qdrant
+curl --fail --max-time 5 http://127.0.0.1:6333/readyz
+```
+
+Once readiness succeeds, press Enter in the test terminal. Expect one
+passing test: a new repository client reads the exact vector and metadata
+written before restart, and teardown deletes the fixture collection and
+checks that it no longer exists.
+
+To check persistence and service loss, use the generated fixture name from
+the usage example. Stop only Qdrant using the
+[M1 Compose setup](../deployment/README.md):
+
+```bash
+docker compose --env-file .env -f deployment/compose.yaml stop qdrant
+```
+
+Export the generated name as `M3_FIXTURE_COLLECTION` and run the check
+below. While stopped, expect `RepositoryBackendError` (connection
+refused) or `RepositoryTimeoutError`, not `None`. Start Qdrant without
+removing its volume, wait for readiness, and repeat the same read.
+
+```bash
+export M3_FIXTURE_COLLECTION=claw_m3_manual_REPLACE_WITH_GENERATED_SUFFIX
+PYTHONPATH=retrieval-engine .venv/bin/python - <<'PY'
+import os
+from claw_retrieval.qdrant_repository import QdrantVectorRepository
+
+repo = QdrantVectorRepository(
+    url=os.environ.get("QDRANT_URL", "http://127.0.0.1:6333"),
+    api_key=os.environ["QDRANT_API_KEY"],
+    collection=os.environ["M3_FIXTURE_COLLECTION"],
+    dimensions=2,
+    timeout=int(os.environ.get("QDRANT_TIMEOUT", "5")),
+)
+try:
+    print(repo.get(1))
+finally:
+    repo.close()
+PY
+```
+
+```bash
+docker compose --env-file .env -f deployment/compose.yaml start qdrant
+curl --fail --max-time 5 http://127.0.0.1:6333/readyz
+```
+
+After readiness and a repeated read, expect the same vector and
+`{"fixture": True}` metadata. Remove only your generated manual fixture
+collection when finished; the repository has no collection deletion API.
+Keep the root `.env` ignored and untracked. Do not print the resolved
+Compose environment or enable shell tracing while handling the API key.
+Unset `QDRANT_API_KEY` in the shell when no longer needed.

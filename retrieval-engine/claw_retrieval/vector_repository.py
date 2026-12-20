@@ -1,0 +1,64 @@
+"""Backend-neutral storage for precomputed dense vectors."""
+
+from dataclasses import dataclass, field
+from typing import Protocol, Sequence, Union
+
+PointId = int | str
+JsonValue = Union[None, bool, int, float, str, list["JsonValue"], dict[str, "JsonValue"]]
+
+
+@dataclass(frozen=True)
+class VectorRecord:
+    id: PointId
+    vector: tuple[float, ...]
+    metadata: dict[str, JsonValue] = field(default_factory=dict)
+
+
+class VectorRepositoryError(Exception):
+    """Base for vector repository failures."""
+
+
+class RepositoryConfigurationError(VectorRepositoryError):
+    """Invalid repository settings."""
+
+
+class RepositoryInputError(VectorRepositoryError):
+    """Invalid ID, vector, metadata, or batch."""
+
+
+class CollectionSchemaError(VectorRepositoryError):
+    """An existing collection cannot store the expected vectors."""
+
+
+class RepositoryTimeoutError(VectorRepositoryError):
+    """An operation timed out or did not complete within the wait budget."""
+
+
+class RepositoryBackendError(VectorRepositoryError):
+    """The backend rejected an operation or returned an invalid response."""
+
+
+class VectorRepository(Protocol):
+    def initialize_collection(self) -> bool:
+        """Validate the schema and return True only if this call created the collection."""
+        ...
+
+    def validate_collection(self) -> None:
+        """Require an existing collection with the configured schema."""
+        ...
+
+    def upsert(self, record: VectorRecord) -> None:
+        """Insert or replace a record and wait for the write to complete."""
+        ...
+
+    def upsert_batch(self, records: Sequence[VectorRecord]) -> None:
+        """Insert or replace a batch and wait for completion."""
+        ...
+
+    def get(self, record_id: PointId) -> VectorRecord | None:
+        """Return the stored record, or None if the ID does not exist."""
+        ...
+
+    def delete(self, record_id: PointId) -> None:
+        """Delete a record by ID and wait for completion."""
+        ...
